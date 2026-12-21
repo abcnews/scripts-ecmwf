@@ -94,7 +94,7 @@ async function anomalyDay(label) {
   //    --no-check-srs: the ERA5 baselines carry no CRS and the forecast has GRIB's sphere CRS, but the grids are identical.
   const global = outPath("global");
   const gdalCalculation = `forecast - bias - (baseline - ${KELVIN_TO_CELSIUS})`;
-  await $`gdal raster calc --input forecast=${forecastFile} --input bias=${BIAS_FILE} --input baseline=${baselineFile} --output ${partial(global)} --overwrite --no-check-srs --calc ${gdalCalculation} --nodata ${NODATA} --ot Float32 ${FLOAT_OPTIONS}`;
+  await $`gdal raster calc --input forecast=${forecastFile} --input bias=${BIAS_FILE} --input baseline=${baselineFile} --output ${partial(global)} --overwrite --no-check-srs --propagate-nodata --calc ${gdalCalculation} --nodata ${NODATA} --ot Float32 ${FLOAT_OPTIONS}`;
   await fs.move(partial(global), global, { overwrite: true });
 
   // 2. Clip to Australia
@@ -109,7 +109,7 @@ async function anomalyDay(label) {
     // GDAL's muparser has rint() (round to nearest) but no floor(), so step down 1 whenever rint() rounded up.
     const gdalCalculation =
       "rint(anomaly) > anomaly ? rint(anomaly) - 1 : rint(anomaly)";
-    await $`gdal raster calc --input anomaly=${source} --output ${partial(out)} --overwrite --calc ${gdalCalculation} --nodata ${NODATA} --ot Int16 ${INT_OPTIONS}`;
+    await $`gdal raster calc --input anomaly=${source} --output ${partial(out)} --overwrite --propagate-nodata --calc ${gdalCalculation} --nodata ${NODATA} --ot Int16 ${INT_OPTIONS}`;
     await fs.move(partial(out), out, { overwrite: true });
     bucketed.push(out);
   }
