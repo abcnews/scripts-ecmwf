@@ -32,7 +32,6 @@ const GRIB_DIR = process.env.GRIB_DIR ?? "/data/forecast/grib";
 /** Final GeoTIFFs: <FORECAST_DIR>/<YYYY-MM-DD>/<name>.tiff (env FORECAST_DIR). */
 const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t";
 
-const GDAL_CALC = process.env.GDAL_CALC ?? "gdal_calc.py"; // may be "gdal_calc" on some installs
 const NODATA = -9999;
 const ZSTD_LEVEL = 22;
 const BAND_WIDTH = 5; // degC per band
@@ -149,7 +148,7 @@ async function processDay(label, globalOnly) {
   const partial = (/** @type {string} */ file) => file.replace(/\.tiff$/, ".partial.tiff");
 
   const full = outPath(FULL_NAME);
-  await $`${GDAL_CALC} ${maxCelsiusArgs(messages, partial(full))}`;
+  await $`gdal_calc.py ${maxCelsiusArgs(messages, partial(full))}`;
   await fs.move(partial(full), full, { overwrite: true });
   const outputs = [full];
 
@@ -162,7 +161,7 @@ async function processDay(label, globalOnly) {
     // Banded variant of each grid (full, then clipped)
     for (const src of [full, clipped]) {
       const out = src.replace(/\.tiff$/, `${BANDED_SUFFIX}.tiff`);
-      await $`${GDAL_CALC} ${bandedArgs(src, partial(out))}`;
+      await $`gdal_calc.py ${bandedArgs(src, partial(out))}`;
       await fs.move(partial(out), out, { overwrite: true });
       outputs.push(out);
     }
