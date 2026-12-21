@@ -68,7 +68,8 @@ for (const date of dates) {
 
   // 2. forecast - observation.
   //    --no-check-srs: the ERA5 files carry no CRS and the forecast has GRIB's sphere CRS, but the grids are identical.
-  await $`gdal raster calc --input forecast=${forecastFile} --input observed=${observationFile} --output ${differenceFile}.partial.tif --overwrite --no-check-srs --calc ${`forecast + ${FORECAST_TO_KELVIN} - observed`} --nodata nan --ot Float32 --co COMPRESS=ZSTD --co PREDICTOR=3`;
+  const gdalCalculation = `forecast + ${FORECAST_TO_KELVIN} - observed`;
+  await $`gdal raster calc --input forecast=${forecastFile} --input observed=${observationFile} --output ${differenceFile}.partial.tif --overwrite --no-check-srs --calc ${gdalCalculation} --nodata nan --ot Float32 --co COMPRESS=ZSTD --co PREDICTOR=3`;
   await fs.move(`${differenceFile}.partial.tif`, differenceFile);
 }
 
@@ -78,8 +79,9 @@ if (differenceFiles.length === 0) throw new Error(`No days with both a forecast 
 const listFile = `${OUT_DIR}/global.inputs.txt`; // the exact files used, kept as a record
 const stackFile = path.join(os.tmpdir(), "differences.vrt");
 await fs.writeFile(listFile, differenceFiles.join("\n") + "\n");
+const gdalCalculation = "mean";
 await $`gdal raster stack --input ${"@" + listFile} --output ${stackFile} --overwrite`;
-await $`gdal raster calc --input ${stackFile} --output ${OUT_DIR}/global.partial.tiff --overwrite --flatten --dialect builtin --calc mean --nodata nan --ot Float32 --co COMPRESS=ZSTD --co ZSTD_LEVEL=22 --co PREDICTOR=3`;
+await $`gdal raster calc --input ${stackFile} --output ${OUT_DIR}/global.partial.tiff --overwrite --flatten --dialect builtin --calc ${gdalCalculation} --nodata nan --ot Float32 --co COMPRESS=ZSTD --co ZSTD_LEVEL=22 --co PREDICTOR=3`;
 
 // 4. Record what the file covers in its own metadata (see it with `gdalinfo global.tiff`).
 //    Dates come from the days actually used, so skipped days show up as MISSING_DATES.

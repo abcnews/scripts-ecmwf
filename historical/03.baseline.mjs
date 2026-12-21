@@ -82,8 +82,9 @@ async function buildBaseline(month, day) {
   fs.writeFileSync(listFile, files.join("\n") + "\n");
 
   // Present the files as one virtual raster with a band per file, then take the mean across all bands (NaN ignored).
+  const gdalCalculation = "mean";
   await $`gdal raster stack --input ${"@" + listFile} --output ${stackFile} --overwrite`;
-  await $`gdal raster calc --input ${stackFile} --output ${partialFile} --overwrite --flatten --dialect builtin --calc mean --nodata nan --ot Float32 --co COMPRESS=DEFLATE --co PREDICTOR=3`;
+  await $`gdal raster calc --input ${stackFile} --output ${partialFile} --overwrite --flatten --dialect builtin --calc ${gdalCalculation} --nodata nan --ot Float32 --co COMPRESS=DEFLATE --co PREDICTOR=3`;
   fs.renameSync(partialFile, outFile);
 
   // 5. Done.
@@ -129,8 +130,9 @@ if (!monthDayArg) {
   } else {
     const partialFile = path.resolve(OUT_DIR, "baseline-02-29.partial.tif");
     const stackFile = path.join(os.tmpdir(), "stack.vrt");
+    const gdalCalculation = "mean";
     await $`gdal raster stack --input ${path.resolve(OUT_DIR, "baseline-02-28.tif")} --input ${path.resolve(OUT_DIR, "baseline-03-01.tif")} --output ${stackFile} --overwrite`;
-    await $`gdal raster calc --input ${stackFile} --output ${partialFile} --overwrite --flatten --dialect builtin --calc mean --nodata nan --ot Float32 --co COMPRESS=DEFLATE --co PREDICTOR=3`;
+    await $`gdal raster calc --input ${stackFile} --output ${partialFile} --overwrite --flatten --dialect builtin --calc ${gdalCalculation} --nodata nan --ot Float32 --co COMPRESS=DEFLATE --co PREDICTOR=3`;
     fs.renameSync(partialFile, leapFile);
     console.log(`baseline-02-29: wrote ${leapFile}`);
   }

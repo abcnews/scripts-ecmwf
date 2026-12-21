@@ -29,10 +29,12 @@ const BASELINES_DIR = process.env.BASELINES_DIR ?? "/data/baselines";
 const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t";
 
 /** Mean forecast minus ERA5 (degC), from model-bias/model-bias-adjustment.mjs (env BIAS_FILE). */
-const BIAS_FILE = process.env.BIAS_FILE ?? "/data/model-bias-adjustment/global.tiff";
+const BIAS_FILE =
+  process.env.BIAS_FILE ?? "/data/model-bias-adjustment/global.tiff";
 
 /** Anomaly GeoTIFFs: <ANOMALY_DIR>/<YYYY-MM-DD>/<name>.tiff (env ANOMALY_DIR). */
-const ANOMALY_DIR = process.env.ANOMALY_DIR ?? "/data/forecast/ifs-mx2t-anomaly";
+const ANOMALY_DIR =
+  process.env.ANOMALY_DIR ?? "/data/forecast/ifs-mx2t-anomaly";
 
 /** The baselines are ERA5, in Kelvin: subtract this to get degC. */
 const KELVIN_TO_CELSIUS = 273.15;
@@ -40,10 +42,21 @@ const KELVIN_TO_CELSIUS = 273.15;
 const NODATA = -9999; // same as the forecast GeoTIFFs and lib/clip-to-australia.mjs
 
 // Same compression as the forecast GeoTIFFs. PREDICTOR=3 is for floats, PREDICTOR=2 for integers.
-const FLOAT_OPTIONS = ["COMPRESS=ZSTD", "ZSTD_LEVEL=22", "PREDICTOR=3", "TILED=YES"].flatMap((o) => ["--co", o]);
-const INT_OPTIONS = ["COMPRESS=ZSTD", "ZSTD_LEVEL=22", "PREDICTOR=2", "TILED=YES"].flatMap((o) => ["--co", o]);
+const FLOAT_OPTIONS = [
+  "COMPRESS=ZSTD",
+  "ZSTD_LEVEL=22",
+  "PREDICTOR=3",
+  "TILED=YES",
+].flatMap((o) => ["--co", o]);
+const INT_OPTIONS = [
+  "COMPRESS=ZSTD",
+  "ZSTD_LEVEL=22",
+  "PREDICTOR=2",
+  "TILED=YES",
+].flatMap((o) => ["--co", o]);
 
-const log = (/** @type {unknown[]} */ ...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
+const log = (/** @type {unknown[]} */ ...args) =>
+  console.log(new Date().toISOString().slice(11, 19), ...args);
 
 // ---- One day ----
 
@@ -56,21 +69,32 @@ const log = (/** @type {unknown[]} */ ...args) => console.log(new Date().toISOSt
 async function anomalyDay(label) {
   const forecastFile = `${FORECAST_DIR}/${label}/global.tiff`;
   const baselineFile = `${BASELINES_DIR}/baseline-${label.slice(5)}.tif`; // YYYY-MM-DD -> MM-DD
-  if (!(await fs.pathExists(forecastFile))) throw new Error(`No forecast ${forecastFile} (run forecast 02.process first)`);
-  if (!(await fs.pathExists(baselineFile))) throw new Error(`No baseline ${baselineFile} (run historical 03.baseline first)`);
-  if (!(await fs.pathExists(BIAS_FILE))) throw new Error(`No model bias ${BIAS_FILE} (run model-bias model-bias-adjustment first)`);
+  if (!(await fs.pathExists(forecastFile)))
+    throw new Error(
+      `No forecast ${forecastFile} (run forecast 02.process first)`,
+    );
+  if (!(await fs.pathExists(baselineFile)))
+    throw new Error(
+      `No baseline ${baselineFile} (run historical 03.baseline first)`,
+    );
+  if (!(await fs.pathExists(BIAS_FILE)))
+    throw new Error(
+      `No model bias ${BIAS_FILE} (run model-bias model-bias-adjustment first)`,
+    );
 
   const dayDir = `${ANOMALY_DIR}/${label}`;
   await fs.ensureDir(dayDir);
   const outPath = (/** @type {string} */ name) => `${dayDir}/${name}.tiff`;
-  const partial = (/** @type {string} */ file) => file.replace(/\.tiff$/, ".partial.tiff");
+  const partial = (/** @type {string} */ file) =>
+    file.replace(/\.tiff$/, ".partial.tiff");
 
   // 1. forecast (degC) - model bias (degC) - baseline (Kelvin -> degC).
   //    The baselines are ERA5, so removing the forecast's average difference from ERA5 stops model error
   //    (mostly on mountains, coasts and lakes) showing up as an anomaly.
   //    --no-check-srs: the ERA5 baselines carry no CRS and the forecast has GRIB's sphere CRS, but the grids are identical.
   const global = outPath("global");
-  await $`gdal raster calc --input forecast=${forecastFile} --input bias=${BIAS_FILE} --input baseline=${baselineFile} --output ${partial(global)} --overwrite --no-check-srs --calc ${`forecast - bias - (baseline - ${KELVIN_TO_CELSIUS})`} --nodata ${NODATA} --ot Float32 ${FLOAT_OPTIONS}`;
+  const gdalCalculation = `forecast - bias - (baseline - ${KELVIN_TO_CELSIUS})`;
+  await $`gdal raster calc --input forecast=${forecastFile} --input bias=${BIAS_FILE} --input baseline=${baselineFile} --output ${partial(global)} --overwrite --no-check-srs --calc ${gdalCalculation} --nodata ${NODATA} --ot Float32 ${FLOAT_OPTIONS}`;
   await fs.move(partial(global), global, { overwrite: true });
 
   // 2. Clip to Australia
@@ -78,13 +102,14 @@ async function anomalyDay(label) {
   await clipToAustralia({ input: global, outfile: partial(aus) });
   await fs.move(partial(aus), aus, { overwrite: true });
 
-  // 3. Floor each into 1 degC buckets, each labelled by its lower edge: 0.4 -> 0 (0 to 1), -0.4 -> -1 (-1 to 0).
-  //    floor() is written with rint(), stepping down one where rint() rounded up, to stick to basic muparser.
-  //    NODATA is a whole number, so it stays NODATA.
+  // 3. Floor each into 1 degC buckets, labelled by lower edge: 0.4 -> 0 (0 to 1), -0.4 -> -1 (-1 to 0).
   const bucketed = [];
   for (const source of [global, aus]) {
     const out = source.replace(/\.tiff$/, "-bucketed.tiff");
-    await $`gdal raster calc --input anomaly=${source} --output ${partial(out)} --overwrite --calc ${"rint(anomaly) > anomaly ? rint(anomaly) - 1 : rint(anomaly)"} --nodata ${NODATA} --ot Int16 ${INT_OPTIONS}`;
+    // GDAL's muparser has rint() (round to nearest) but no floor(), so step down 1 whenever rint() rounded up.
+    const gdalCalculation =
+      "rint(anomaly) > anomaly ? rint(anomaly) - 1 : rint(anomaly)";
+    await $`gdal raster calc --input anomaly=${source} --output ${partial(out)} --overwrite --calc ${gdalCalculation} --nodata ${NODATA} --ot Int16 ${INT_OPTIONS}`;
     await fs.move(partial(out), out, { overwrite: true });
     bucketed.push(out);
   }
@@ -97,8 +122,12 @@ async function anomalyDay(label) {
 $.verbose = true; // echo every GDAL command
 await fs.access(CUTLINE); // fail fast, before processing anything
 
-const labels = forecastDays({ nowMs: Date.now(), backfill: false }).map((day) => day.label);
-log(`Anomalies for ${labels.length} AEST days: ${labels[0]} to ${labels.at(-1)}`);
+const labels = forecastDays({ nowMs: Date.now(), backfill: false }).map(
+  (day) => day.label,
+);
+log(
+  `Anomalies for ${labels.length} AEST days: ${labels[0]} to ${labels.at(-1)}`,
+);
 
 // One day at a time. A failed day is recorded rather than thrown, so it can't stop the others.
 /** @type {{ label: string, message: string }[]} */
@@ -117,6 +146,8 @@ for (const label of labels) {
 log(`${labels.length - failures.length}/${labels.length} days written`);
 if (failures.length) {
   console.error(`${failures.length} error(s):`);
-  failures.forEach(({ label, message }) => console.error(`  [${label}] ${message}`));
+  failures.forEach(({ label, message }) =>
+    console.error(`  [${label}] ${message}`),
+  );
   process.exitCode = 1;
 }

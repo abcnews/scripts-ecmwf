@@ -44,25 +44,28 @@ const BANDED_SUFFIX = "-banded"; // appended to the name of each banded variant
 // PREDICTOR=3 is the floating-point predictor, PREDICTOR=2 the horizontal-differencing one for integers.
 const FLOAT_PREDICTOR = 3;
 const INT_PREDICTOR = 2;
+const ASCII_A = 65; // gdal_calc.py names each input band with a single uppercase letter (-A, -B, ...)
 
 const log = (/** @type {unknown[]} */ ...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
 
 // ---- gdal_calc ----
 
 /**
- * gdal_calc arguments. Each input is a letter (-A file --A_band=1 -B ...), which the calc
- * expression refers to by name.
- * @param {{ inputs: { letter: string, file: string, band: number }[], calc: string, outfile: string, type: "Float32" | "Int16", predictor: number }} options
+ * gdal_calc.py arguments. Each input band gets a single-letter flag (-A file --A_band=1 -B ...)
+ * that becomes its name inside the --calc expression.
+ * @param {{ bandInputs: { bandName: string, file: string, band: number }[], calc: string, outfile: string, type: "Float32" | "Int16", predictor: number }} options
  */
-const gdalCalcArgs = ({ inputs, calc, outfile, type, predictor }) => [
-  ...inputs.flatMap(({ letter, file, band }) => [`-${letter}`, file, `--${letter}_band=${band}`]),
+const gdalCalcArgs = ({ bandInputs, calc, outfile, type, predictor }) => [
+  ...bandInputs.flatMap(({ bandName, file, band }) => [`-${bandName}`, file, `--${bandName}_band=${band}`]),
   `--calc=${calc}`,
   "--outfile",
   outfile,
   `--type=${type}`,
   "--overwrite",
   `--NoDataValue=${NODATA}`,
-  ...["COMPRESS=ZSTD", `ZSTD_LEVEL=${ZSTD_LEVEL}`, `PREDICTOR=${predictor}`, "TILED=YES"].map((o) => `--co=${o}`),
+  ...["COMPRESS=ZSTD", `ZSTD_LEVEL=${ZSTD_LEVEL}`, `PREDICTOR=${predictor}`, "TILED=YES"].map(
+    (option) => `--co=${option}`,
+  ),
 ];
 
 /**
@@ -76,11 +79,15 @@ const gdalCalcArgs = ({ inputs, calc, outfile, type, predictor }) => [
  * @param {string} outfile
  */
 const maxCelsiusArgs = (messages, outfile) => {
-  const inputs = messages.map((message, i) => ({ ...message, letter: String.fromCharCode(65 + i) })); // A, B, C, ...
-  const letters = inputs.map(({ letter }) => letter).join(",");
+  const bandInputs = messages.map((message, index) => ({
+    ...message,
+    bandName: String.fromCharCode(ASCII_A + index), // A, B, C, ...
+  }));
+  const temperatureBands = bandInputs.map(({ bandName }) => bandName).join(",");
+  const gdalCalculation = `numpy.max((${temperatureBands},),axis=0)`;
   return gdalCalcArgs({
-    inputs,
-    calc: `numpy.max((${letters},),axis=0)`,
+    bandInputs,
+    calc: gdalCalculation,
     outfile,
     type: "Float32",
     predictor: FLOAT_PREDICTOR,
@@ -95,14 +102,16 @@ const maxCelsiusArgs = (messages, outfile) => {
  * @param {string} inputTif
  * @param {string} outfile
  */
-const bandedArgs = (inputTif, outfile) =>
-  gdalCalcArgs({
-    inputs: [{ letter: "A", file: inputTif, band: 1 }],
-    calc: `numpy.minimum(numpy.floor(A/${BAND_WIDTH})*${BAND_WIDTH}, ${BAND_CAP})`,
+const bandedArgs = (inputTif, outfile) => {
+  const gdalCalculation = `numpy.minimum(numpy.floor(A/${BAND_WIDTH})*${BAND_WIDTH}, ${BAND_CAP})`;
+  return gdalCalcArgs({
+    bandInputs: [{ bandName: "A", file: inputTif, band: 1 }],
+    calc: gdalCalculation,
     outfile,
     type: "Int16",
     predictor: INT_PREDICTOR,
   });
+};
 
 // ---- Process one day ----
 
