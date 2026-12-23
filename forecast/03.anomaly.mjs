@@ -26,7 +26,7 @@ import { forecastDays } from "../lib/forecast-days.mjs";
 const BASELINES_DIR = process.env.BASELINES_DIR ?? "/data/baselines";
 
 /** Forecasts, <YYYY-MM-DD>/global.tiff, as written by 02.process.mjs (env FORECAST_DIR). In degC. */
-const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t";
+const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t-4am";
 
 /** Mean forecast minus ERA5 (degC), from model-bias/model-bias-adjustment.mjs (env BIAS_FILE). */
 const BIAS_FILE =
@@ -34,7 +34,7 @@ const BIAS_FILE =
 
 /** Anomaly GeoTIFFs: <ANOMALY_DIR>/<YYYY-MM-DD>/<name>.tiff (env ANOMALY_DIR). */
 const ANOMALY_DIR =
-  process.env.ANOMALY_DIR ?? "/data/forecast/ifs-mx2t-anomaly";
+  process.env.ANOMALY_DIR ?? "/data/forecast/ifs-mx2t-4am-anomaly";
 
 /** The baselines are ERA5, in Kelvin: subtract this to get degC. */
 const KELVIN_TO_CELSIUS = 273.15;

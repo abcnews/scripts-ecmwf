@@ -5,6 +5,9 @@
 //   difference = forecast - observation   (positive = the forecast was too warm)
 // then averages the daily differences into <BIAS_DIR>/global.tiff.
 //
+// Forecast days run 04:00 to 04:00 AEST and ERA5 days midnight to midnight. The max is usually in the
+// afternoon, so this rarely matters.
+//
 // Both are the same ECMWF 0.25° grid (1440x721, -180..180), so they subtract pixel by pixel with no resampling.
 //
 // Run:  ./docker-run.sh model-bias model-bias-adjustment
@@ -22,7 +25,7 @@ const DAILY_DIR = process.env.DAILY_DIR ?? "/data/daily";
 const OUT_DIR = process.env.BIAS_DIR ?? "/data/model-bias-adjustment";
 
 /** Forecasts, as written by forecast/02.process.mjs (env FORECAST_DIR). */
-const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t";
+const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t-4am";
 
 /** Two whole years (730 days, so every season counts equally), ending at the latest observation. */
 const FIRST_DATE = "2024-12-10";
@@ -88,7 +91,7 @@ await $`gdal raster calc --input ${stackFile} --output ${OUT_DIR}/global.partial
 const usedDates = differenceFiles.map((file) => file.match(/(\d{4}-\d\d-\d\d)\.tif$/)[1]);
 const missingDates = dates.filter((date) => !usedDates.includes(date));
 await $`gdal raster edit ${[
-  `DESCRIPTION=Mean daily max 2 m temperature difference, ECMWF IFS forecast (mx2t3/mx2t6) minus ERA5, AEST (UTC+10) days. Positive = forecast too warm`,
+  `DESCRIPTION=Mean daily max 2 m temperature difference, ECMWF IFS forecast (mx2t3/mx2t6) (04:00 to 04:00 AEST days) minus ERA5 (midnight to midnight AEST days). Positive = forecast too warm`,
   "UNITS=degC",
   `FIRST_DATE=${usedDates[0]}`,
   `LAST_DATE=${usedDates.at(-1)}`,

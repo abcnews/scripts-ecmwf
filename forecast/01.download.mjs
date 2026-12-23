@@ -1,7 +1,7 @@
 // @ts-check
 // forecast/01.download.mjs
 //
-// Downloads the ECMWF IFS open-data max 2 m temperature GRIBs for each AEST (UTC+10) day, for
+// Downloads the ECMWF IFS open-data max 2 m temperature GRIBs for each AEST (UTC+10) day (04:00 to 04:00), for
 // forecast/02.process.mjs: <GRIB_DIR>/<YYYY-MM-DD>/mx2t3.grib2 (and mx2t6.grib2 beyond step 144).
 //
 // Daily run (yesterday to 6 days ahead):  ./docker-run.sh forecast 01.download
@@ -28,7 +28,7 @@ import { runPython } from "../lib/python.mjs";
 const GRIB_DIR = process.env.GRIB_DIR ?? "/data/forecast/grib";
 
 /** Final GeoTIFFs, written by 02.process.mjs (env FORECAST_DIR). Backfill skips days that already have global.tiff. */
-const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t";
+const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t-4am";
 
 /** ecmwf-opendata source: ECMWF open data on Google Cloud. */
 const SOURCE = "google";

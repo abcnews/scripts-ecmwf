@@ -30,7 +30,7 @@ import { forecastDays } from "../lib/forecast-days.mjs";
 const GRIB_DIR = process.env.GRIB_DIR ?? "/data/forecast/grib";
 
 /** Final GeoTIFFs: <FORECAST_DIR>/<YYYY-MM-DD>/<name>.tiff (env FORECAST_DIR). */
-const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t";
+const FORECAST_DIR = process.env.FORECAST_DIR ?? "/data/forecast/ifs-mx2t-4am";
 
 const NODATA = -9999;
 const ZSTD_LEVEL = 22;
